@@ -4,14 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>介護家計簿</title>
-
-<!-- PWA設定 -->
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#7a5c44">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="介護家計簿">
-<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="description" content="家族の現金・預金を安心管理するローカルアプリ">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap');
@@ -39,6 +31,7 @@
     color: var(--text);
     min-height: 100vh;
     font-size: 14px;
+    position: relative;
   }
 
   /* ===== HEADER ===== */
@@ -46,9 +39,8 @@
     background: var(--accent);
     color: #fff;
     padding: 14px 16px 10px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
+    position: relative;
+    z-index: 1;
     box-shadow: 0 2px 8px rgba(0,0,0,0.18);
   }
   .app-header h1 {
@@ -65,12 +57,12 @@
 
   /* ===== BOTTOM NAV ===== */
   .bottom-nav {
-    position: fixed;
+    position: sticky;
     bottom: 0; left: 0; right: 0;
     background: var(--surface);
     border-top: 1px solid var(--border);
     display: flex;
-    z-index: 100;
+    z-index: 1;
     box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
   }
   .nav-btn {
@@ -93,7 +85,7 @@
 
   /* ===== MAIN CONTENT ===== */
   .main {
-    padding: 14px 14px 90px;
+    padding: 14px 14px 14px;
     max-width: 500px;
     margin: 0 auto;
   }
@@ -515,13 +507,165 @@
     font-weight: 500;
     margin-bottom: 10px;
   }
+
+  /* ===== PIN LOCK SCREEN ===== */
+  .pin-overlay {
+    position: fixed; inset: 0;
+    background: var(--accent);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+  }
+  .pin-overlay h2 {
+    font-family: 'Noto Serif JP', serif;
+    color: #fff;
+    font-size: 22px;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .pin-overlay .pin-sub {
+    color: rgba(255,255,255,0.7);
+    font-size: 12px;
+    margin-bottom: 32px;
+  }
+  .pin-dots {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .pin-dot {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.6);
+    background: transparent;
+    transition: background 0.15s;
+  }
+  .pin-dot.filled { background: #fff; border-color: #fff; }
+  .pin-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 72px);
+    gap: 12px;
+  }
+  .pin-key {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 22px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pin-key:active { background: rgba(255,255,255,0.3); }
+  .pin-key.del { font-size: 18px; }
+  .pin-key.empty { border: none; background: none; cursor: default; }
+  .pin-error {
+    color: #ffaaaa;
+    font-size: 13px;
+    margin-top: 16px;
+    min-height: 20px;
+    text-align: center;
+  }
+  .pin-mode-label {
+    margin-top: 20px;
+    color: rgba(255,255,255,0.6);
+    font-size: 11px;
+    padding: 4px 12px;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 12px;
+  }
+
+  /* 閲覧モード時に非表示にする要素 */
+  .admin-only { display: none !important; }
 </style>
 </head>
 <body>
 
-<div class="app-header">
-  <h1>🏦 介護家計簿</h1>
-  <div class="subtitle" id="header-person">管理対象を選択してください</div>
+<!-- ===== 金庫追加モーダル ===== -->
+<div id="add-vault-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9998;align-items:center;justify-content:center;padding:24px">
+  <div style="background:#fffdf9;border-radius:16px;padding:24px;width:100%;max-width:320px">
+    <div style="font-size:16px;font-weight:700;color:#7a5c44;margin-bottom:16px">👜 金庫を追加</div>
+    <div style="font-size:12px;color:#6b5744;margin-bottom:8px">名前を入力（例：父、母、祖父）</div>
+    <input id="add-vault-name" type="text" placeholder="名前"
+      style="width:100%;padding:10px 12px;border:1.5px solid #d4c9bc;border-radius:8px;font-size:16px;font-family:inherit;outline:none;margin-bottom:16px;box-sizing:border-box">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button onclick="cancelAddVault()"
+        style="padding:12px;border:1.5px solid #d4c9bc;border-radius:10px;background:#f0ebe3;font-size:14px;font-family:inherit;cursor:pointer">キャンセル</button>
+      <button onclick="confirmAddVault()"
+        style="padding:12px;border:none;border-radius:10px;background:#7a5c44;color:#fff;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer">追加してPIN設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PIN LOCK SCREEN ===== -->
+<div id="pin-overlay" style="display:none;position:fixed;inset:0;background:#7a5c44;z-index:9999;flex-direction:column;align-items:center;justify-content:center;padding:24px">
+
+  <!-- タイトル -->
+  <div style="font-family:'Noto Serif JP',serif;color:#fff;font-size:20px;letter-spacing:2px;margin-bottom:20px">🏦 介護家計簿</div>
+
+  <!-- ステップインジケーター（設定時のみ表示） -->
+  <div id="pin-step-indicator" style="display:none;margin-bottom:16px;background:rgba(255,255,255,0.15);border-radius:20px;padding:6px 16px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div id="pin-step1-badge" style="width:24px;height:24px;border-radius:50%;background:#fff;color:#7a5c44;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</div>
+      <span style="color:#fff;font-size:12px">管理者PIN</span>
+      <div style="color:rgba(255,255,255,0.4);font-size:12px">→</div>
+      <div id="pin-step2-badge" style="width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.3);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</div>
+      <span style="color:rgba(255,255,255,0.6);font-size:12px" id="pin-step2-label">閲覧PIN</span>
+    </div>
+  </div>
+
+  <!-- メインメッセージ -->
+  <div id="pin-main-msg" style="color:#fff;font-size:18px;font-weight:700;margin-bottom:6px;text-align:center"></div>
+  <div id="pin-sub-msg" style="color:rgba(255,255,255,0.7);font-size:12px;margin-bottom:24px;text-align:center;line-height:1.6"></div>
+
+  <!-- ✅ ステップ完了通知（一瞬表示） -->
+  <div id="pin-ok-msg" style="display:none;background:rgba(255,255,255,0.2);border-radius:10px;padding:8px 20px;margin-bottom:16px;color:#fff;font-size:14px;font-weight:700;text-align:center">
+    ✅ 管理者PINを設定しました！
+  </div>
+
+  <!-- ドット -->
+  <div style="display:flex;gap:16px;margin-bottom:24px">
+    <div id="pd0" style="width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);background:transparent;transition:all 0.15s"></div>
+    <div id="pd1" style="width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);background:transparent;transition:all 0.15s"></div>
+    <div id="pd2" style="width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);background:transparent;transition:all 0.15s"></div>
+    <div id="pd3" style="width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.6);background:transparent;transition:all 0.15s"></div>
+  </div>
+
+  <!-- テンキー -->
+  <div style="display:grid;grid-template-columns:repeat(3,72px);gap:12px">
+    <button onclick="pinInput('1')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">1</button>
+    <button onclick="pinInput('2')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">2</button>
+    <button onclick="pinInput('3')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">3</button>
+    <button onclick="pinInput('4')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">4</button>
+    <button onclick="pinInput('5')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">5</button>
+    <button onclick="pinInput('6')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">6</button>
+    <button onclick="pinInput('7')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">7</button>
+    <button onclick="pinInput('8')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">8</button>
+    <button onclick="pinInput('9')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">9</button>
+    <div></div>
+    <button onclick="pinInput('0')" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:24px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">0</button>
+    <button onclick="pinDelete()" style="width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:20px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">⌫</button>
+  </div>
+
+  <div id="pin-error" style="color:#ffaaaa;font-size:13px;margin-top:16px;min-height:20px;text-align:center"></div>
+  <button onclick="closePinOverlay()" style="margin-top:16px;background:none;border:none;color:rgba(255,255,255,0.4);font-size:12px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">キャンセル</button>
+</div>
+
+<div class="app-header" style="display:flex;justify-content:space-between;align-items:center">
+  <div>
+    <h1>🏦 介護家計簿</h1>
+    <div class="subtitle" id="header-person">金庫を選択してください</div>
+  </div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+    <span id="role-badge" style="font-size:10px;color:rgba(255,255,255,0.8)"></span>
+    <button onclick="lockApp()" style="font-size:10px;background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:#fff;border-radius:6px;padding:3px 8px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">🔒 ロック</button>
+  </div>
 </div>
 
 <div class="main">
@@ -711,6 +855,9 @@
           <button class="btn btn-outline" onclick="document.getElementById('import-file').click()">インポート</button>
         </div>
         <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+        <div style="margin-top:10px">
+          <button class="btn btn-outline" onclick="resetPins()" style="border-color:var(--expense);color:var(--expense)">🔑 PINを再設定する</button>
+        </div>
       </div>
     </div>
 
@@ -976,6 +1123,7 @@ let DB = {
 };
 
 let currentPerson = null;
+let currentRole = null;
 let currentPage = 'home';
 let currentType = 'income';
 let currentMonth = new Date();
@@ -1004,6 +1152,11 @@ function genId() {
 
 // ===== NAVIGATION =====
 function showPage(name) {
+  // 金庫未選択・閲覧モードは入力・設定に入れない
+  if ((name === 'entry' || name === 'settings') && currentRole !== 'admin') {
+    alert('管理者としてログインしてください');
+    return;
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
@@ -1022,20 +1175,24 @@ function renderPersonBar() {
   const bar = document.getElementById('person-bar');
   bar.innerHTML = '';
   DB.persons.forEach(p => {
+    const isSelected = currentPerson === p.id;
     const chip = document.createElement('button');
-    chip.className = 'person-chip' + (currentPerson === p.id ? ' active' : '');
+    chip.className = 'person-chip' + (isSelected ? ' active' : '');
     chip.textContent = '👜 ' + p.name + 'の金庫';
-    chip.onclick = () => { currentPerson = p.id; renderPersonBar(); renderHome(); };
+    chip.onclick = () => selectVault(p.id);
     bar.appendChild(chip);
   });
   const add = document.createElement('button');
   add.className = 'person-chip-add';
   add.textContent = '＋ 金庫を追加';
-  add.onclick = () => showPage('settings');
+  add.onclick = () => openAddVaultDialog();
   bar.appendChild(add);
 
   const person = DB.persons.find(p => p.id === currentPerson);
-  document.getElementById('header-person').textContent = person ? `👜 ${person.name}の金庫` : '金庫を選択してください';
+  const roleText = currentRole === 'admin' ? '（管理者）' : currentRole === 'viewer' ? '（閲覧）' : '';
+  document.getElementById('header-person').textContent = person
+    ? `👜 ${person.name}の金庫 ${roleText}`
+    : '金庫を選択してください';
 }
 
 // ===== HOME =====
@@ -1074,19 +1231,21 @@ function renderHome() {
   const cashTxs = txs.filter(t => t.source === 'cash')
     .sort((a,b) => a.date > b.date ? -1 : 1).slice(0,5);
 
+  const isAdmin = currentRole === 'admin';
+
   el.innerHTML = `
     <div class="card">
       <div class="card-header">👜 ${person.name}の金庫</div>
       <div class="card-body">
         <div class="safe-grid">
-          <div class="safe-box cash" style="cursor:pointer;border:2px solid transparent;transition:border-color 0.2s"
-               onclick="openCashModal()" title="現金管理">
-            <div class="label">💴 現金 <span style="font-size:10px;color:var(--accent2)">タップで管理</span></div>
+          <div class="safe-box cash" style="cursor:${isAdmin?'pointer':'default'};border:2px solid transparent;transition:border-color 0.2s"
+               ${isAdmin ? 'onclick="openCashModal()"' : ''} title="${isAdmin?'現金管理':''}">
+            <div class="label">💴 現金 ${isAdmin?'<span style="font-size:10px;color:var(--accent2)">タップで管理</span>':''}</div>
             <div class="amount">${fmt(cashBalance)}</div>
-            <div style="margin-top:6px;display:flex;gap:6px;justify-content:center">
+            ${isAdmin ? `<div style="margin-top:6px;display:flex;gap:6px;justify-content:center">
               <span style="font-size:10px;background:var(--income);color:#fff;border-radius:4px;padding:2px 6px">＋入金</span>
               <span style="font-size:10px;background:var(--expense);color:#fff;border-radius:4px;padding:2px 6px">－出金</span>
-            </div>
+            </div>` : ''}
           </div>
           <div class="safe-box total">
             <div class="label">合計資産</div>
@@ -1098,12 +1257,12 @@ function renderHome() {
         <div style="margin-top:4px">
           <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">
             💴 現金 直近の動き
-            <button onclick="openCashModal()" style="font-size:11px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:3px 10px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">入出金する</button>
+            ${isAdmin ? `<button onclick="openCashModal()" style="font-size:11px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:3px 10px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">入出金する</button>` : ''}
           </div>
           ${cashTxs.length ? cashTxs.map(t => {
             const isInc = t.type === 'income';
             const [,mm,dd] = t.date.split('-');
-            return `<div class="cash-hist-row" onclick="openEditModal('${t.id}')">
+            return `<div class="cash-hist-row" ${isAdmin ? `onclick="openEditModal('${t.id}')"` : ''} style="cursor:${isAdmin?'pointer':'default'}">
               <span class="cash-hist-date">${mm}/${dd}</span>
               <span class="cash-hist-who">${t.payer||'—'}</span>
               <span class="cash-hist-note">${t.note||'—'}</span>
@@ -1116,14 +1275,14 @@ function renderHome() {
         ${pbBalances.length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
           <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">📒 通帳残高</div>
           ${pbBalances.map(pb => `
-            <div class="passbook-row" onclick="openPassbookEditModal('${pb.id}')" style="cursor:pointer;transition:background 0.15s" onmouseenter="this.style.background='#e8e0d5'" onmouseleave="this.style.background=''">
+            <div class="passbook-row" ${isAdmin ? `onclick="openPassbookEditModal('${pb.id}')"` : ''} style="cursor:${isAdmin?'pointer':'default'};transition:background 0.15s" ${isAdmin ? `onmouseenter="this.style.background='#e8e0d5'" onmouseleave="this.style.background=''"` : ''}>
               <div>
                 <div class="passbook-name">📒 ${pb.name}</div>
-                <div style="font-size:11px;color:var(--text2)">${pb.bank||''} <span style="color:var(--accent2)">タップで管理</span></div>
+                <div style="font-size:11px;color:var(--text2)">${pb.bank||''} ${isAdmin ? '<span style="color:var(--accent2)">タップで管理</span>' : ''}</div>
               </div>
               <div style="display:flex;align-items:center;gap:8px">
                 <div class="passbook-amount">${fmt(pb.balance)}</div>
-                <span style="font-size:16px;color:var(--accent2)">✏️</span>
+                ${isAdmin ? '<span style="font-size:16px;color:var(--accent2)">✏️</span>' : ''}
               </div>
             </div>
           `).join('')}
@@ -1306,6 +1465,7 @@ function renderLedger() {
 }
 
 function deleteTx(id) {
+  if (currentRole !== 'admin') { alert('閲覧モードでは操作できません'); return; }
   if (!confirm('この取引を削除しますか？')) return;
   DB.transactions = DB.transactions.filter(t => t.id !== id);
   save();
@@ -1318,6 +1478,7 @@ let editingId = null;
 let editType = 'income';
 
 function openEditModal(id) {
+  if (currentRole !== 'admin') { alert('閲覧モードでは操作できません'); return; }
   const tx = DB.transactions.find(t => t.id === id);
   if (!tx) return;
   editingId = id;
@@ -1418,6 +1579,7 @@ function closeEditModal() {
 let cashType = 'income';
 
 function openCashModal() {
+  if (currentRole !== 'admin') { alert('閲覧モードでは操作できません'); return; }
   if (!currentPerson) { alert('管理対象を選択してください'); return; }
 
   // 残高表示
@@ -1725,12 +1887,11 @@ let editingPassbookId = null;
 let pbNewType = 'income';
 
 function openPassbookModal() {
-  if (!currentPerson) { alert('先に管理対象を選択してください'); return; }
+  if (!currentPerson) { alert('先に金庫を選択してください'); return; }
   editingPassbookId = null;
   document.getElementById('pb-modal-title').textContent = '📒 通帳を追加';
   document.getElementById('pb-name').value = '';
   document.getElementById('pb-bank').value = '';
-  document.getElementById('pb-balance').value = '';
   document.getElementById('pb-save-btn').textContent = '追加する';
   document.getElementById('pb-balance-disp').style.display = 'none';
   document.getElementById('pb-history-section').style.display = 'none';
@@ -1740,6 +1901,7 @@ function openPassbookModal() {
 }
 
 function openPassbookEditModal(id) {
+  if (currentRole !== 'admin') { alert('閲覧モードでは操作できません'); return; }
   const pb = DB.passbooks.find(p => p.id === id);
   if (!pb) return;
   editingPassbookId = id;
@@ -2067,22 +2229,287 @@ function importData(e) {
   e.target.value = '';
 }
 
+// ===== PIN MANAGEMENT（金庫ごと） =====
+const PIN_KEY = 'kaigo-pin-v2';
+let pinBuffer = '';
+let pinTargetId = null;
+let pinSetupMode = false;
+let pinSetupStep = 0;
+let pinSetupAdmin = '';
+
+function loadAllPins() {
+  try { return JSON.parse(localStorage.getItem(PIN_KEY)) || {}; } catch(e) { return {}; }
+}
+function saveAllPins(pins) {
+  localStorage.setItem(PIN_KEY, JSON.stringify(pins));
+}
+function getPinForPerson(personId) {
+  return loadAllPins()[personId] || null;
+}
+
+// 金庫を新規追加（ホームから）
+function openAddVaultDialog() {
+  document.getElementById('add-vault-modal').style.display = 'flex';
+  document.getElementById('add-vault-name').value = '';
+  setTimeout(() => document.getElementById('add-vault-name').focus(), 100);
+}
+
+function confirmAddVault() {
+  const name = document.getElementById('add-vault-name').value.trim();
+  if (!name) { alert('名前を入力してください'); return; }
+  document.getElementById('add-vault-modal').style.display = 'none';
+  const id = genId();
+  DB.persons.push({ id, name });
+  save();
+  renderPersonBar();
+  selectVault(id);
+}
+
+function cancelAddVault() {
+  document.getElementById('add-vault-modal').style.display = 'none';
+}
+
+// 金庫チップをタップしたとき
+function selectVault(personId) {
+  const pins = getPinForPerson(personId);
+  if (!pins) {
+    // PIN未設定 → 設定フローへ
+    pinTargetId = personId;
+    currentRole = null;
+    startPinSetup(personId);
+  } else {
+    // PIN認証フローへ
+    pinTargetId = personId;
+    currentRole = null;
+    openPinOverlay(personId, false);
+  }
+}
+
+// PIN入力画面を開く
+function openPinOverlay(personId, isSetup) {
+  pinBuffer = '';
+  updatePinDots();
+  document.getElementById('pin-error').textContent = '';
+  document.getElementById('pin-ok-msg').style.display = 'none';
+  const person = DB.persons.find(p => p.id === personId);
+  const name = person ? person.name : '金庫';
+
+  if (isSetup) {
+    // 設定モード
+    document.getElementById('pin-step-indicator').style.display = '';
+    document.getElementById('pin-step1-badge').style.background = '#fff';
+    document.getElementById('pin-step1-badge').style.color = '#7a5c44';
+    document.getElementById('pin-step2-badge').style.background = 'rgba(255,255,255,0.3)';
+    document.getElementById('pin-step2-badge').style.color = '#fff';
+    document.getElementById('pin-step2-label').style.color = 'rgba(255,255,255,0.6)';
+    document.getElementById('pin-main-msg').textContent = '① 管理者PINを設定';
+    document.getElementById('pin-sub-msg').innerHTML = '【' + name + 'の金庫】<br>管理者用の4桁PINを入力してください<br><span style="font-size:11px;opacity:0.7">（入出金・編集ができる管理者用）</span>';
+  } else {
+    // 認証モード
+    document.getElementById('pin-step-indicator').style.display = 'none';
+    document.getElementById('pin-main-msg').textContent = '🔐 ' + name + 'の金庫';
+    document.getElementById('pin-sub-msg').innerHTML = 'PINを入力してください<br><span style="font-size:11px;opacity:0.7">管理者PIN または 閲覧PIN</span>';
+  }
+  document.getElementById('pin-overlay').style.display = 'flex';
+}
+
+function startPinSetup(personId) {
+  pinSetupMode = true;
+  pinSetupStep = 0;
+  pinSetupAdmin = '';
+  openPinOverlay(personId, true);
+}
+
+function pinInput(n) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += n;
+  updatePinDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(function() {
+      var entered = pinBuffer;
+
+      // ===== 設定モード =====
+      if (pinSetupMode) {
+        if (pinSetupStep === 0) {
+          // 管理者PIN確定 → ステップ2へ
+          pinSetupAdmin = entered;
+          pinBuffer = '';
+          updatePinDots();
+          pinSetupStep = 1;
+
+          // ✅ 完了通知を一瞬表示
+          var okMsg = document.getElementById('pin-ok-msg');
+          okMsg.textContent = '✅ 管理者PINを設定しました！';
+          okMsg.style.display = '';
+          setTimeout(function() { okMsg.style.display = 'none'; }, 1500);
+
+          // ステップ2の表示に切り替え
+          document.getElementById('pin-step1-badge').style.background = 'rgba(255,255,255,0.4)';
+          document.getElementById('pin-step2-badge').style.background = '#fff';
+          document.getElementById('pin-step2-badge').style.color = '#7a5c44';
+          document.getElementById('pin-step2-label').style.color = '#fff';
+          document.getElementById('pin-main-msg').textContent = '② 閲覧PINを設定';
+          document.getElementById('pin-sub-msg').innerHTML = '閲覧者用の4桁PINを入力してください<br><span style="font-size:11px;opacity:0.7">（残高・明細を見るだけの閲覧者用）<br>管理者PINとは別の番号にしてください</span>';
+          document.getElementById('pin-error').textContent = '';
+        } else {
+          // 閲覧PIN確定
+          if (entered === pinSetupAdmin) {
+            document.getElementById('pin-error').textContent = '管理者PINと閲覧PINは別にしてください';
+            pinBuffer = ''; updatePinDots(); return;
+          }
+          var allP = loadAllPins();
+          allP[pinTargetId] = { admin: pinSetupAdmin, viewer: entered };
+          saveAllPins(allP);
+          pinSetupMode = false;
+          pinSetupStep = 0;
+          unlockVault('admin');
+        }
+        return;
+      }
+
+      // ===== 認証モード =====
+      var pins = getPinForPerson(pinTargetId);
+      if (!pins) {
+        document.getElementById('pin-error').textContent = 'PIN未設定です';
+        pinBuffer = ''; updatePinDots(); return;
+      }
+      if (entered === pins.admin) {
+        unlockVault('admin');
+      } else if (entered === pins.viewer) {
+        unlockVault('viewer');
+      } else {
+        document.getElementById('pin-error').textContent = 'PINが違います';
+        pinBuffer = ''; updatePinDots();
+      }
+    }, 150);
+  }
+}
+
+function pinDelete() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
+  document.getElementById('pin-error').textContent = '';
+}
+
+function updatePinDots() {
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('pd' + i);
+    if (i < pinBuffer.length) {
+      dot.style.background = '#fff';
+      dot.style.borderColor = '#fff';
+    } else {
+      dot.style.background = 'transparent';
+      dot.style.borderColor = 'rgba(255,255,255,0.6)';
+    }
+  }
+}
+
+function closePinOverlay() {
+  document.getElementById('pin-overlay').style.display = 'none';
+  pinBuffer = '';
+  pinSetupMode = false;
+  pinTargetId = null;
+}
+
+function checkPin() {
+  if (pinSetupMode) {
+    // 設定フロー
+    if (pinSetupStep === 0) {
+      pinSetupAdmin = pinBuffer;
+      pinBuffer = '';
+      updatePinDots();
+      pinSetupStep = 1;
+      const person = DB.persons.find(p => p.id === pinTargetId);
+      const name = person ? person.name + 'の金庫' : '金庫';
+      document.getElementById('pin-sub').textContent = `【${name}】閲覧PIN（4桁）を設定`;
+      document.getElementById('pin-error').textContent = '';
+    } else {
+      if (pinBuffer === pinSetupAdmin) {
+        document.getElementById('pin-error').textContent = '管理者PINと閲覧PINは別にしてください';
+        pinBuffer = ''; updatePinDots(); return;
+      }
+      const allPins = loadAllPins();
+      allPins[pinTargetId] = { admin: pinSetupAdmin, viewer: pinBuffer };
+      saveAllPins(allPins);
+      pinSetupMode = false;
+      unlockVault('admin');
+    }
+    return;
+  }
+
+  // 認証フロー
+  const pins = getPinForPerson(pinTargetId);
+  if (pinBuffer === pins.admin) {
+    unlockVault('admin');
+  } else if (pinBuffer === pins.viewer) {
+    unlockVault('viewer');
+  } else {
+    document.getElementById('pin-error').textContent = 'PINが違います';
+    pinBuffer = ''; updatePinDots();
+  }
+}
+
+function unlockVault(role) {
+  currentRole = role;
+  currentPerson = pinTargetId;
+  document.getElementById('pin-overlay').style.display = 'none';
+  applyRoleUI();
+  renderPersonBar();
+  renderHome();
+}
+
+function applyRoleUI() {
+  const isAdmin = currentRole === 'admin';
+  // ナビタブの表示制御
+  document.getElementById('nav-entry').style.display = isAdmin ? '' : 'none';
+  document.getElementById('nav-settings').style.display = isAdmin ? '' : 'none';
+  // バッジ表示
+  const badge = document.getElementById('role-badge');
+  if (badge) badge.textContent = isAdmin ? '🔓 管理者' : '👁 閲覧';
+  // 閲覧モード時は入力ページにいたらホームに戻す
+  if (!isAdmin && currentPage === 'entry') showPage('home');
+}
+
+// 金庫をロック（選択解除してホームへ）
+function lockVault() {
+  currentRole = null;
+  currentPerson = null;
+  pinBuffer = '';
+  document.getElementById('pin-overlay').style.display = 'none';
+  document.getElementById('nav-entry').style.display = 'none';
+  document.getElementById('nav-settings').style.display = 'none';
+  const badge = document.getElementById('role-badge');
+  if (badge) badge.textContent = '';
+  renderPersonBar();
+  renderHome();
+  showPage('home');
+}
+
+// ロックボタン
+function lockApp() { lockVault(); }
+
+// 金庫のPINをリセット（管理者のみ）
+function resetPins() {
+  if (currentRole !== 'admin') { alert('管理者のみ操作できます'); return; }
+  if (!currentPerson) return;
+  const person = DB.persons.find(p => p.id === currentPerson);
+  if (!confirm(`「${person?.name}の金庫」のPINをリセットして再設定しますか？`)) return;
+  const allPins = loadAllPins();
+  delete allPins[currentPerson];
+  saveAllPins(allPins);
+  lockVault();
+}
+
 // ===== INIT =====
 load();
-currentPerson = DB.persons[0]?.id || null;
+currentPerson = null;  // 起動時は金庫未選択
+currentRole = null;
 currentMonth = new Date();
+// 最初はナビの入力・設定を非表示
+document.getElementById('nav-entry').style.display = 'none';
+document.getElementById('nav-settings').style.display = 'none';
 renderPersonBar();
 renderHome();
-renderEntry();
-
-// ===== SERVICE WORKER 登録 =====
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./service-worker.js')
-      .then(() => console.log('ServiceWorker登録完了'))
-      .catch(err => console.log('ServiceWorker登録失敗:', err));
-  });
-}
 </script>
 </body>
 </html>
