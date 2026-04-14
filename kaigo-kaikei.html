@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>介護家計簿</title>
+
+<!-- PWA設定 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#7a5c44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="介護家計簿">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="家族の現金・預金を安心管理するローカルアプリ">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap');
+
+  :root {
+    --bg: #f5f0eb;
+    --surface: #fffdf9;
+    --surface2: #f0ebe3;
+    --border: #d4c9bc;
+    --accent: #7a5c44;
+    --accent2: #a67c5b;
+    --income: #3a7d5a;
+    --expense: #c0392b;
+    --text: #2c1f14;
+    --text2: #6b5744;
+    --shadow: 0 2px 12px rgba(100,70,40,0.10);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ===== HEADER ===== */
+  .app-header {
+    background: var(--accent);
+    color: #fff;
+    padding: 14px 16px 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .app-header h1 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+  .app-header .subtitle {
+    font-size: 11px;
+    opacity: 0.75;
+    margin-top: 2px;
+  }
+
+  /* ===== BOTTOM NAV ===== */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 100;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 10px 4px 12px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: var(--text2);
+    font-size: 10px;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: color 0.2s;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn svg { width: 22px; height: 22px; }
+
+  /* ===== MAIN CONTENT ===== */
+  .main {
+    padding: 14px 14px 90px;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  /* ===== PAGES ===== */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ===== CARDS ===== */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .card-header {
+    background: var(--surface2);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-body { padding: 14px; }
+
+  /* ===== PERSON SELECTOR ===== */
+  .person-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .person-chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all 0.2s;
+    color: var(--text2);
+  }
+  .person-chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+  .person-chip-add {
+    padding: 6px 12px;
+    border-radius: 20px;
+    border: 1.5px dashed var(--accent2);
+    background: none;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--accent2);
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+
+  /* ===== SAFE SUMMARY ===== */
+  .safe-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .safe-box {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .safe-box .label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .safe-box .amount { font-size: 18px; font-weight: 700; }
+  .safe-box.cash .amount { color: var(--accent); }
+  .safe-box.total .amount { color: var(--text); }
+  .passbook-row {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .passbook-name { font-size: 13px; font-weight: 500; }
+  .passbook-amount { font-size: 15px; font-weight: 700; color: var(--accent); }
+
+  /* ===== STATS ===== */
+  .stat-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .stat-tab {
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: var(--text2);
+  }
+  .stat-tab.active { background: var(--accent2); border-color: var(--accent2); color: #fff; font-weight: 700; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-inc { color: var(--income); font-weight: 700; }
+  .stat-exp { color: var(--expense); font-weight: 700; }
+  .stat-bal { font-weight: 700; }
+
+  /* ===== FORM ===== */
+  .form-group { margin-bottom: 12px; }
+  .form-label {
+    font-size: 12px;
+    color: var(--text2);
+    font-weight: 500;
+    margin-bottom: 4px;
+    display: block;
+  }
+  .form-control {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .form-control:focus { border-color: var(--accent2); }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .form-section {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .form-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn:active { opacity: 0.8; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-income { background: var(--income); color: #fff; }
+  .btn-expense { background: var(--expense); color: #fff; }
+  .btn-sm {
+    width: auto;
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 7px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .btn-outline {
+    background: none;
+    border: 1.5px solid var(--accent2);
+    color: var(--accent2);
+    font-weight: 500;
+  }
+
+  /* ===== TRANSACTION LIST ===== */
+  .tx-date-group { margin-bottom: 10px; }
+  .tx-date-label {
+    font-size: 11px;
+    color: var(--text2);
+    font-weight: 700;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 6px;
+  }
+  .tx-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border-radius: 10px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    position: relative;
+  }
+  .tx-icon {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .tx-icon.income { background: #e8f5ef; }
+  .tx-icon.expense { background: #fdecea; }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-person { font-size: 12px; color: var(--text2); }
+  .tx-note { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-source { font-size: 11px; color: var(--text2); }
+  .tx-amount { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .tx-amount.income { color: var(--income); }
+  .tx-amount.expense { color: var(--expense); }
+  .tx-delete {
+    position: absolute;
+    right: 8px; top: 8px;
+    background: none;
+    border: none;
+    font-size: 14px;
+    color: #ccc;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .tx-delete:active { color: var(--expense); }
+  .tx-item { cursor: pointer; }
+  .tx-item:active { background: #f5ede4; }
+
+  /* ===== CASH HISTORY ROW ===== */
+  .cash-hist-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 1fr auto;
+    gap: 4px;
+    align-items: center;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .cash-hist-row:last-child { border-bottom: none; }
+  .cash-hist-row:active { background: #f5ede4; border-radius: 6px; }
+  .cash-hist-date { color: var(--text2); font-size: 11px; }
+  .cash-hist-who { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cash-hist-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .cash-hist-amt { font-weight: 700; text-align: right; white-space: nowrap; }
+  .cash-hist-amt.income { color: var(--income); }
+  .cash-hist-amt.expense { color: var(--expense); }
+
+  /* ===== MONTH SELECTOR ===== */
+  .month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .month-nav button {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--accent);
+  }
+  .month-label { font-size: 16px; font-weight: 700; color: var(--text); }
+
+  /* ===== SETTINGS ===== */
+  .settings-section { margin-bottom: 16px; }
+  .settings-title { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .tag {
+    padding: 4px 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    font-size: 12px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .tag-del {
+    background: none; border: none; cursor: pointer;
+    color: #aaa; font-size: 14px; padding: 0 2px; line-height: 1;
+  }
+  .tag-add-row { display: flex; gap: 6px; }
+  .tag-input {
+    flex: 1; padding: 8px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    outline: none;
+    background: var(--surface);
+  }
+  .tag-input:focus { border-color: var(--accent2); }
+
+  /* ===== PDF PRINT ===== */
+  @media print {
+    .app-header, .bottom-nav, .no-print { display: none !important; }
+    .main { padding: 0 !important; max-width: 100% !important; }
+    body { background: #fff; font-size: 12px; }
+    .card { box-shadow: none !important; border: 1px solid #ccc; }
+    .page { display: block !important; }
+    .page:not(.print-page) { display: none !important; }
+    .print-header { display: block !important; }
+  }
+  .print-header { display: none; padding: 10px 0 16px; }
+  .print-header h2 { font-family: 'Noto Serif JP', serif; font-size: 20px; margin-bottom: 4px; }
+  .print-header p { font-size: 12px; color: #666; }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 200;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px 32px;
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-close {
+    background: none; border: none; font-size: 22px;
+    cursor: pointer; color: var(--text2);
+  }
+
+  /* ===== EMPTY STATE ===== */
+  .empty {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--text2);
+    font-size: 13px;
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 8px; }
+
+  /* ===== PASSBOOK MANAGER ===== */
+  .pb-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  .pb-item-name { font-size: 13px; font-weight: 500; }
+  .pb-item-bank { font-size: 11px; color: var(--text2); }
+  .pb-actions { display: flex; gap: 6px; }
+
+  .toggle-type {
+    display: flex;
+    gap: 0;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .toggle-btn {
+    flex: 1; padding: 10px;
+    border: none; background: var(--surface);
+    cursor: pointer; font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 500;
+    transition: background 0.2s;
+    color: var(--text2);
+  }
+  .toggle-btn.income.active { background: var(--income); color: #fff; }
+  .toggle-btn.expense.active { background: var(--expense); color: #fff; }
+
+  .month-print-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 11px;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+    color: var(--text);
+    font-weight: 500;
+    margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>🏦 介護家計簿</h1>
+  <div class="subtitle" id="header-person">管理対象を選択してください</div>
+</div>
+
+<div class="main">
+
+  <!-- ===== HOME PAGE ===== -->
+  <div class="page active" id="page-home">
+    <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px;letter-spacing:1px">🗝 金庫を選択</div>
+    <div class="person-bar" id="person-bar"></div>
+
+    <div id="home-content">
+      <div class="empty">
+        <div class="empty-icon">👤</div>
+        管理対象を選択または追加してください
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ENTRY PAGE ===== -->
+  <div class="page" id="page-entry">
+    <div class="card">
+      <div class="card-header">✏️ 取引入力</div>
+      <div class="card-body">
+        <div class="toggle-type">
+          <button class="toggle-btn income active" id="toggle-income" onclick="setType('income')">▲ 入金</button>
+          <button class="toggle-btn expense" id="toggle-expense" onclick="setType('expense')">▼ 出金</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">日付</label>
+          <input type="date" class="form-control" id="entry-date">
+        </div>
+
+        <div class="form-section" id="income-section">
+          <div class="form-section-title">▲ 入金情報</div>
+          <div class="form-group">
+            <label class="form-label">入金者</label>
+            <select class="form-control" id="entry-payer">
+              <option value="">選択してください</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">入金額（円）</label>
+            <input type="number" class="form-control" id="entry-income-amount" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="form-group">
+            <label class="form-label">入金内訳</label>
+            <select class="form-control" id="entry-income-note">
+              <option value="">選択してください</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-section" id="expense-section" style="display:none">
+          <div class="form-section-title">▼ 出金情報</div>
+          <div class="form-group">
+            <label class="form-label">出金者</label>
+            <select class="form-control" id="entry-payee">
+              <option value="">選択してください</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">出金額（円）</label>
+            <input type="number" class="form-control" id="entry-expense-amount" placeholder="0" inputmode="numeric">
+          </div>
+          <div class="form-group">
+            <label class="form-label">出金内訳</label>
+            <select class="form-control" id="entry-expense-note">
+              <option value="">選択してください</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">保管先</label>
+          <select class="form-control" id="entry-source">
+            <option value="cash">現金</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveEntry()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LEDGER PAGE ===== -->
+  <div class="page" id="page-ledger">
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <span class="month-label" id="month-label"></span>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+
+    <div class="card no-print">
+      <div class="card-body">
+        <div id="month-stats"></div>
+      </div>
+    </div>
+
+    <button class="month-print-btn no-print" onclick="printMonth()">🖨️ この月の明細をPDF印刷</button>
+
+    <div id="ledger-list"></div>
+  </div>
+
+  <!-- ===== STATS PAGE ===== -->
+  <div class="page" id="page-stats">
+    <div class="stat-tabs">
+      <button class="stat-tab active" onclick="showStat('month')">月別</button>
+      <button class="stat-tab" onclick="showStat('year')">年別</button>
+      <button class="stat-tab" onclick="showStat('total')">累計</button>
+    </div>
+    <div id="stats-content"></div>
+  </div>
+
+  <!-- ===== SETTINGS PAGE ===== -->
+  <div class="page" id="page-settings">
+
+    <div class="card">
+      <div class="card-header">👜 金庫管理</div>
+      <div class="card-body">
+        <div class="settings-section">
+          <div class="tag-list" id="persons-list"></div>
+          <div class="tag-add-row">
+            <input type="text" class="tag-input" id="new-person-input" placeholder="名前を入力（例：父、母）">
+            <button class="btn-sm btn-primary" onclick="addPerson()">金庫を追加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">💳 通帳管理</div>
+      <div class="card-body">
+        <div id="passbook-list"></div>
+        <button class="btn btn-outline" onclick="openPassbookModal()">＋ 通帳を追加</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📋 入金者リスト</div>
+      <div class="card-body">
+        <div class="tag-list" id="payers-list"></div>
+        <div class="tag-add-row">
+          <input type="text" class="tag-input" id="new-payer-input" placeholder="入金者名を入力">
+          <button class="btn-sm btn-primary" onclick="addTag('payers','new-payer-input','payers-list')">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📋 入金内訳リスト</div>
+      <div class="card-body">
+        <div class="tag-list" id="income-notes-list"></div>
+        <div class="tag-add-row">
+          <input type="text" class="tag-input" id="new-income-note-input" placeholder="内訳を入力">
+          <button class="btn-sm btn-primary" onclick="addTag('incomeNotes','new-income-note-input','income-notes-list')">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📋 出金者リスト</div>
+      <div class="card-body">
+        <div class="tag-list" id="payees-list"></div>
+        <div class="tag-add-row">
+          <input type="text" class="tag-input" id="new-payee-input" placeholder="出金者名を入力">
+          <button class="btn-sm btn-primary" onclick="addTag('payees','new-payee-input','payees-list')">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📋 出金内訳リスト</div>
+      <div class="card-body">
+        <div class="tag-list" id="expense-notes-list"></div>
+        <div class="tag-add-row">
+          <input type="text" class="tag-input" id="new-expense-note-input" placeholder="内訳を入力">
+          <button class="btn-sm btn-primary" onclick="addTag('expenseNotes','new-expense-note-input','expense-notes-list')">追加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">💾 データ管理</div>
+      <div class="card-body">
+        <div class="form-row">
+          <button class="btn btn-outline" onclick="exportData()">エクスポート</button>
+          <button class="btn btn-outline" onclick="document.getElementById('import-file').click()">インポート</button>
+        </div>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- /main -->
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="showPage('home')" id="nav-home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    ホーム
+  </button>
+  <button class="nav-btn" onclick="showPage('entry')" id="nav-entry">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    入力
+  </button>
+  <button class="nav-btn" onclick="showPage('ledger')" id="nav-ledger">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    明細
+  </button>
+  <button class="nav-btn" onclick="showPage('stats')" id="nav-stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    集計
+  </button>
+  <button class="nav-btn" onclick="showPage('settings')" id="nav-settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    設定
+  </button>
+</nav>
+
+<!-- PASSBOOK MODAL -->
+<div class="modal-overlay" id="passbook-modal">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="pb-modal-title">📒 通帳を追加</span>
+      <button class="modal-close" onclick="closePassbookModal()">✕</button>
+    </div>
+
+    <!-- 残高表示（編集時のみ） -->
+    <div id="pb-balance-disp" style="display:none;text-align:center;background:var(--surface2);border-radius:10px;padding:10px;margin-bottom:14px">
+      <div style="font-size:11px;color:var(--text2)">現在の残高</div>
+      <div style="font-size:22px;font-weight:700;color:var(--accent)" id="pb-current-balance">0円</div>
+    </div>
+
+    <!-- 通帳情報フォーム -->
+    <div id="pb-info-form">
+      <div class="form-group">
+        <label class="form-label">通帳名（例：ゆうちょ母）</label>
+        <input type="text" class="form-control" id="pb-name" placeholder="通帳名">
+      </div>
+      <div class="form-group">
+        <label class="form-label">金融機関名</label>
+        <input type="text" class="form-control" id="pb-bank" placeholder="銀行名・郵便局など">
+      </div>
+      <button class="btn btn-primary" id="pb-save-btn" onclick="savePassbook()">追加する</button>
+      <div id="pb-delete-btn-area" style="display:none;margin-top:8px">
+        <button class="btn" style="background:var(--expense);color:#fff" onclick="deletePassbookFromModal()">🗑 この通帳を削除する</button>
+      </div>
+    </div>
+
+    <!-- 取引履歴セクション（編集時のみ） -->
+    <div id="pb-history-section" style="display:none;margin-top:16px">
+      <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:13px;font-weight:700;color:var(--accent)">📋 取引履歴</div>
+        <button onclick="openPbNewTx()" style="font-size:12px;background:var(--accent);color:#fff;border:none;border-radius:7px;padding:5px 12px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">＋ 入出金する</button>
+      </div>
+
+      <!-- インライン新規入力フォーム（初期非表示） -->
+      <div id="pb-new-tx-form" style="display:none;background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px">新規取引</div>
+        <div class="toggle-type" style="margin-bottom:10px">
+          <button class="toggle-btn income active" id="pb-new-toggle-inc" onclick="setPbNewType('income')">▲ 入金</button>
+          <button class="toggle-btn expense" id="pb-new-toggle-exp" onclick="setPbNewType('expense')">▼ 出金</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <div>
+            <div class="form-label">日付</div>
+            <input type="date" class="form-control" id="pb-new-date" style="font-size:13px;padding:8px">
+          </div>
+          <div>
+            <div class="form-label">金額（円）</div>
+            <input type="number" class="form-control" id="pb-new-amount" placeholder="0" inputmode="numeric" style="font-size:13px;padding:8px">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div>
+            <div class="form-label" id="pb-new-person-label">入金者</div>
+            <div style="display:flex;gap:4px">
+              <select class="form-control" id="pb-new-person" style="font-size:13px;padding:8px;flex:1"></select>
+              <button data-add-for="pb-new-person" data-dbkey="payers" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+            </div>
+          </div>
+          <div>
+            <div class="form-label" id="pb-new-note-label">入金内訳</div>
+            <div style="display:flex;gap:4px">
+              <select class="form-control" id="pb-new-note" style="font-size:13px;padding:8px;flex:1"></select>
+              <button data-add-for="pb-new-note" data-dbkey="incomeNotes" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="btn" style="background:var(--border);color:var(--text);font-size:13px;padding:10px" onclick="closePbNewTx()">キャンセル</button>
+          <button class="btn btn-primary" style="font-size:13px;padding:10px" onclick="savePbNewTx()">登録する</button>
+        </div>
+      </div>
+
+      <!-- 取引リスト -->
+      <div id="pb-tx-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CASH MODAL -->
+<div class="modal-overlay" id="cash-modal">
+  <div class="modal">
+    <div class="modal-title">
+      💴 現金の入出金
+      <button class="modal-close" onclick="closeCashModal()">✕</button>
+    </div>
+
+    <div id="cash-balance-disp" style="text-align:center;background:var(--surface2);border-radius:10px;padding:10px;margin-bottom:14px">
+      <div style="font-size:11px;color:var(--text2)">現在の現金残高</div>
+      <div style="font-size:24px;font-weight:700;color:var(--accent)" id="cash-modal-balance">0円</div>
+    </div>
+
+    <div class="toggle-type">
+      <button class="toggle-btn income active" id="cash-toggle-income" onclick="setCashType('income')">▲ 入金</button>
+      <button class="toggle-btn expense" id="cash-toggle-expense" onclick="setCashType('expense')">▼ 出金</button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">日付</label>
+      <input type="date" class="form-control" id="cash-date">
+    </div>
+
+    <div id="cash-income-section">
+      <div class="form-group">
+        <label class="form-label">入金者</label>
+        <div style="display:flex;gap:4px">
+          <select class="form-control" id="cash-payer" style="flex:1"></select>
+          <button data-add-for="cash-payer" data-dbkey="payers" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">入金額（円）</label>
+        <input type="number" class="form-control" id="cash-income-amount" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">入金内訳</label>
+        <div style="display:flex;gap:4px">
+          <select class="form-control" id="cash-income-note" style="flex:1"></select>
+          <button data-add-for="cash-income-note" data-dbkey="incomeNotes" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="cash-expense-section" style="display:none">
+      <div class="form-group">
+        <label class="form-label">出金者</label>
+        <div style="display:flex;gap:4px">
+          <select class="form-control" id="cash-payee" style="flex:1"></select>
+          <button data-add-for="cash-payee" data-dbkey="payees" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">出金額（円）</label>
+        <input type="number" class="form-control" id="cash-expense-amount" placeholder="0" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">出金内訳</label>
+        <div style="display:flex;gap:4px">
+          <select class="form-control" id="cash-expense-note" style="flex:1"></select>
+          <button data-add-for="cash-expense-note" data-dbkey="expenseNotes" onclick="inlineAddTagForBtn(this)" style="padding:0 10px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="saveCashEntry()">登録する</button>
+
+    <!-- 直近履歴（モーダル内） -->
+    <div style="margin-top:16px">
+      <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px;border-top:1px solid var(--border);padding-top:12px">📋 現金の取引履歴</div>
+      <div id="cash-modal-history"></div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT TRANSACTION MODAL -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-title">
+      ✏️ 取引を編集
+      <button class="modal-close" onclick="closeEditModal()">✕</button>
+    </div>
+
+    <div class="toggle-type">
+      <button class="toggle-btn income active" id="edit-toggle-income" onclick="setEditType('income')">▲ 入金</button>
+      <button class="toggle-btn expense" id="edit-toggle-expense" onclick="setEditType('expense')">▼ 出金</button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">日付</label>
+      <input type="date" class="form-control" id="edit-date">
+    </div>
+
+    <div class="form-section" id="edit-income-section">
+      <div class="form-section-title">▲ 入金情報</div>
+      <div class="form-group">
+        <label class="form-label">入金者</label>
+        <select class="form-control" id="edit-payer"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">入金額（円）</label>
+        <input type="number" class="form-control" id="edit-income-amount" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">入金内訳</label>
+        <select class="form-control" id="edit-income-note"></select>
+      </div>
+    </div>
+
+    <div class="form-section" id="edit-expense-section" style="display:none">
+      <div class="form-section-title">▼ 出金情報</div>
+      <div class="form-group">
+        <label class="form-label">出金者</label>
+        <select class="form-control" id="edit-payee"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">出金額（円）</label>
+        <input type="number" class="form-control" id="edit-expense-amount" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">出金内訳</label>
+        <select class="form-control" id="edit-expense-note"></select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">保管先</label>
+      <select class="form-control" id="edit-source"></select>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
+      <button class="btn" style="background:var(--expense);color:#fff" onclick="deleteFromEdit()">🗑 削除</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT PAGE (hidden) -->
+
+<script>
+// ===== DATA STORE =====
+let DB = {
+  persons: [],          // [{id, name}]
+  passbooks: [],        // [{id, personId, name, bank, initBalance}]
+  transactions: [],     // [{id, personId, date, type, payer, amount, note, source}]
+  payers: ['父','母','本人','長男','長女','次男','次女','行政'],
+  payees: ['父','母','本人','長男','長女','次男','長女','薬局','病院','介護施設','ヘルパー','スーパー'],
+  incomeNotes: ['年金','給付金','仕送り','保険金','返金','その他'],
+  expenseNotes: ['医療費','薬代','介護費','食費','日用品','交通費','施設費','光熱費','その他'],
+};
+
+let currentPerson = null;
+let currentPage = 'home';
+let currentType = 'income';
+let currentMonth = new Date();
+let currentStatMode = 'month';
+
+const STORE_KEY = 'kaigo-kaikei-v1';
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) DB = JSON.parse(raw);
+  } catch(e) {}
+}
+
+function save() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+}
+
+function fmt(n) {
+  return (n || 0).toLocaleString('ja-JP') + '円';
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+}
+
+// ===== NAVIGATION =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  currentPage = name;
+
+  if (name === 'home') renderHome();
+  if (name === 'entry') renderEntry();
+  if (name === 'ledger') renderLedger();
+  if (name === 'stats') renderStats();
+  if (name === 'settings') renderSettings();
+}
+
+// ===== PERSON =====
+function renderPersonBar() {
+  const bar = document.getElementById('person-bar');
+  bar.innerHTML = '';
+  DB.persons.forEach(p => {
+    const chip = document.createElement('button');
+    chip.className = 'person-chip' + (currentPerson === p.id ? ' active' : '');
+    chip.textContent = '👜 ' + p.name + 'の金庫';
+    chip.onclick = () => { currentPerson = p.id; renderPersonBar(); renderHome(); };
+    bar.appendChild(chip);
+  });
+  const add = document.createElement('button');
+  add.className = 'person-chip-add';
+  add.textContent = '＋ 金庫を追加';
+  add.onclick = () => showPage('settings');
+  bar.appendChild(add);
+
+  const person = DB.persons.find(p => p.id === currentPerson);
+  document.getElementById('header-person').textContent = person ? `👜 ${person.name}の金庫` : '金庫を選択してください';
+}
+
+// ===== HOME =====
+function renderHome() {
+  renderPersonBar();
+  const el = document.getElementById('home-content');
+  if (!currentPerson) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">👜</div>金庫を選択または追加してください</div>';
+    return;
+  }
+  const person = DB.persons.find(p => p.id === currentPerson);
+  const passbooks = DB.passbooks.filter(pb => pb.personId === currentPerson);
+  const txs = DB.transactions.filter(t => t.personId === currentPerson);
+
+  function balanceOf(sourceId) {
+    return txs.filter(t => t.source === sourceId).reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  }
+
+  const cashBalance = balanceOf('cash');
+  const pbBalances = passbooks.map(pb => ({
+    ...pb,
+    balance: balanceOf(pb.id)
+  }));
+  const total = cashBalance + pbBalances.reduce((s, pb) => s + pb.balance, 0);
+
+  // This month stats
+  const now = new Date();
+  const monthTxs = txs.filter(t => {
+    const d = new Date(t.date);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const monthIncome = monthTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const monthExpense = monthTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+  // Cash recent txs (last 5)
+  const cashTxs = txs.filter(t => t.source === 'cash')
+    .sort((a,b) => a.date > b.date ? -1 : 1).slice(0,5);
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-header">👜 ${person.name}の金庫</div>
+      <div class="card-body">
+        <div class="safe-grid">
+          <div class="safe-box cash" style="cursor:pointer;border:2px solid transparent;transition:border-color 0.2s"
+               onclick="openCashModal()" title="現金管理">
+            <div class="label">💴 現金 <span style="font-size:10px;color:var(--accent2)">タップで管理</span></div>
+            <div class="amount">${fmt(cashBalance)}</div>
+            <div style="margin-top:6px;display:flex;gap:6px;justify-content:center">
+              <span style="font-size:10px;background:var(--income);color:#fff;border-radius:4px;padding:2px 6px">＋入金</span>
+              <span style="font-size:10px;background:var(--expense);color:#fff;border-radius:4px;padding:2px 6px">－出金</span>
+            </div>
+          </div>
+          <div class="safe-box total">
+            <div class="label">合計資産</div>
+            <div class="amount">${fmt(total)}</div>
+          </div>
+        </div>
+
+        <!-- 現金 直近履歴 -->
+        <div style="margin-top:4px">
+          <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">
+            💴 現金 直近の動き
+            <button onclick="openCashModal()" style="font-size:11px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:3px 10px;cursor:pointer;font-family:'Noto Sans JP',sans-serif">入出金する</button>
+          </div>
+          ${cashTxs.length ? cashTxs.map(t => {
+            const isInc = t.type === 'income';
+            const [,mm,dd] = t.date.split('-');
+            return `<div class="cash-hist-row" onclick="openEditModal('${t.id}')">
+              <span class="cash-hist-date">${mm}/${dd}</span>
+              <span class="cash-hist-who">${t.payer||'—'}</span>
+              <span class="cash-hist-note">${t.note||'—'}</span>
+              <span class="cash-hist-amt ${isInc?'income':'expense'}">${isInc?'+':'-'}${t.amount.toLocaleString()}</span>
+            </div>`;
+          }).join('') : '<div style="font-size:12px;color:var(--text2);text-align:center;padding:8px 0">現金の取引なし</div>'}
+        </div>
+
+        <!-- 通帳一覧 -->
+        ${pbBalances.length ? `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+          <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:6px">📒 通帳残高</div>
+          ${pbBalances.map(pb => `
+            <div class="passbook-row" onclick="openPassbookEditModal('${pb.id}')" style="cursor:pointer;transition:background 0.15s" onmouseenter="this.style.background='#e8e0d5'" onmouseleave="this.style.background=''">
+              <div>
+                <div class="passbook-name">📒 ${pb.name}</div>
+                <div style="font-size:11px;color:var(--text2)">${pb.bank||''} <span style="color:var(--accent2)">タップで管理</span></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="passbook-amount">${fmt(pb.balance)}</div>
+                <span style="font-size:16px;color:var(--accent2)">✏️</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>` : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">📅 今月の動き（${now.getMonth()+1}月）</div>
+      <div class="card-body">
+        <div class="safe-grid">
+          <div class="safe-box">
+            <div class="label">▲ 入金合計</div>
+            <div class="amount" style="color:var(--income)">${fmt(monthIncome)}</div>
+          </div>
+          <div class="safe-box">
+            <div class="label">▼ 出金合計</div>
+            <div class="amount" style="color:var(--expense)">${fmt(monthExpense)}</div>
+          </div>
+        </div>
+        <div style="text-align:center;font-size:13px;padding:6px 0">
+          差引：<strong style="font-size:16px;color:${monthIncome-monthExpense>=0?'var(--income)':'var(--expense)'}">${fmt(monthIncome-monthExpense)}</strong>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ===== ENTRY =====
+function setType(type) {
+  currentType = type;
+  document.getElementById('income-section').style.display = type === 'income' ? '' : 'none';
+  document.getElementById('expense-section').style.display = type === 'expense' ? '' : 'none';
+  document.getElementById('toggle-income').classList.toggle('active', type === 'income');
+  document.getElementById('toggle-expense').classList.toggle('active', type === 'expense');
+}
+
+function renderEntry() {
+  // Date default today
+  const d = document.getElementById('entry-date');
+  if (!d.value) d.value = new Date().toISOString().slice(0, 10);
+
+  // Fill selects
+  fillSelect('entry-payer', DB.payers);
+  fillSelect('entry-payee', DB.payees);
+  fillSelect('entry-income-note', DB.incomeNotes);
+  fillSelect('entry-expense-note', DB.expenseNotes);
+
+  // Source
+  const srcSel = document.getElementById('entry-source');
+  srcSel.innerHTML = '<option value="cash">💴 現金</option>';
+  if (currentPerson) {
+    DB.passbooks.filter(pb => pb.personId === currentPerson).forEach(pb => {
+      const o = document.createElement('option');
+      o.value = pb.id;
+      o.textContent = '📒 ' + pb.name;
+      srcSel.appendChild(o);
+    });
+  }
+}
+
+function fillSelect(id, arr) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">選択してください</option>';
+  arr.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+function saveEntry() {
+  if (!currentPerson) { alert('管理対象を選択してください'); showPage('home'); return; }
+  const date = document.getElementById('entry-date').value;
+  if (!date) { alert('日付を入力してください'); return; }
+
+  let amount, payer, note;
+  if (currentType === 'income') {
+    payer = document.getElementById('entry-payer').value;
+    amount = parseInt(document.getElementById('entry-income-amount').value) || 0;
+    note = document.getElementById('entry-income-note').value;
+  } else {
+    payer = document.getElementById('entry-payee').value;
+    amount = parseInt(document.getElementById('entry-expense-amount').value) || 0;
+    note = document.getElementById('entry-expense-note').value;
+  }
+  if (!amount) { alert('金額を入力してください'); return; }
+
+  DB.transactions.push({
+    id: genId(),
+    personId: currentPerson,
+    date, type: currentType,
+    payer, amount, note,
+    source: document.getElementById('entry-source').value
+  });
+  save();
+
+  // Reset amounts
+  document.getElementById('entry-income-amount').value = '';
+  document.getElementById('entry-expense-amount').value = '';
+  document.getElementById('entry-payer').value = '';
+  document.getElementById('entry-payee').value = '';
+  document.getElementById('entry-income-note').value = '';
+  document.getElementById('entry-expense-note').value = '';
+
+  alert('保存しました');
+  showPage('home');
+}
+
+// ===== LEDGER =====
+function changeMonth(dir) {
+  currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + dir, 1);
+  renderLedger();
+}
+
+function renderLedger() {
+  const y = currentMonth.getFullYear();
+  const m = currentMonth.getMonth();
+  document.getElementById('month-label').textContent = `${y}年${m+1}月`;
+
+  if (!currentPerson) {
+    document.getElementById('ledger-list').innerHTML = '<div class="empty"><div class="empty-icon">👤</div>管理対象を選択してください</div>';
+    document.getElementById('month-stats').innerHTML = '';
+    return;
+  }
+
+  const txs = DB.transactions.filter(t => {
+    const d = new Date(t.date);
+    return t.personId === currentPerson && d.getFullYear() === y && d.getMonth() === m;
+  }).sort((a, b) => a.date > b.date ? -1 : 1);
+
+  const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+  document.getElementById('month-stats').innerHTML = `
+    <div class="safe-grid">
+      <div class="safe-box"><div class="label">▲ 入金</div><div class="amount stat-inc" style="font-size:15px;color:var(--income)">${fmt(income)}</div></div>
+      <div class="safe-box"><div class="label">▼ 出金</div><div class="amount" style="font-size:15px;color:var(--expense)">${fmt(expense)}</div></div>
+    </div>
+    <div style="text-align:center;font-size:12px;padding-top:4px">差引：<strong style="color:${income-expense>=0?'var(--income)':'var(--expense)'}">${fmt(income-expense)}</strong></div>
+  `;
+
+  if (!txs.length) {
+    document.getElementById('ledger-list').innerHTML = '<div class="empty"><div class="empty-icon">📄</div>この月の取引はありません</div>';
+    return;
+  }
+
+  // Group by date
+  const groups = {};
+  txs.forEach(t => {
+    if (!groups[t.date]) groups[t.date] = [];
+    groups[t.date].push(t);
+  });
+
+  let html = '';
+  Object.keys(groups).sort().reverse().forEach(date => {
+    const [yy, mm, dd] = date.split('-');
+    html += `<div class="tx-date-group"><div class="tx-date-label">${yy}年${mm}月${dd}日</div>`;
+    groups[date].forEach(t => {
+      const isInc = t.type === 'income';
+      const sourceName = t.source === 'cash' ? '現金' : (DB.passbooks.find(pb => pb.id === t.source)?.name || t.source);
+      html += `
+        <div class="tx-item" onclick="openEditModal('${t.id}')">
+          <div class="tx-icon ${isInc ? 'income' : 'expense'}">${isInc ? '▲' : '▼'}</div>
+          <div class="tx-info">
+            <div class="tx-person">${t.payer || ''}</div>
+            <div class="tx-note">${t.note || '—'}</div>
+            <div class="tx-source">${sourceName}</div>
+          </div>
+          <div class="tx-amount ${isInc ? 'income' : 'expense'}">${isInc ? '+' : '-'}${fmt(t.amount)}</div>
+          <div style="font-size:10px;color:var(--accent2);padding-left:4px">✏️</div>
+        </div>
+      `;
+    });
+    html += '</div>';
+  });
+  document.getElementById('ledger-list').innerHTML = html;
+}
+
+function deleteTx(id) {
+  if (!confirm('この取引を削除しますか？')) return;
+  DB.transactions = DB.transactions.filter(t => t.id !== id);
+  save();
+  renderLedger();
+  renderHome();
+}
+
+// ===== EDIT MODAL =====
+let editingId = null;
+let editType = 'income';
+
+function openEditModal(id) {
+  const tx = DB.transactions.find(t => t.id === id);
+  if (!tx) return;
+  editingId = id;
+  editType = tx.type;
+
+  // Populate selects
+  fillSelectWithVal('edit-payer', DB.payers, tx.type === 'income' ? tx.payer : '');
+  fillSelectWithVal('edit-payee', DB.payees, tx.type === 'expense' ? tx.payer : '');
+  fillSelectWithVal('edit-income-note', DB.incomeNotes, tx.type === 'income' ? tx.note : '');
+  fillSelectWithVal('edit-expense-note', DB.expenseNotes, tx.type === 'expense' ? tx.note : '');
+
+  // Source select
+  const srcSel = document.getElementById('edit-source');
+  srcSel.innerHTML = '<option value="cash">💴 現金</option>';
+  DB.passbooks.filter(pb => pb.personId === currentPerson).forEach(pb => {
+    const o = document.createElement('option');
+    o.value = pb.id; o.textContent = '📒 ' + pb.name;
+    srcSel.appendChild(o);
+  });
+  srcSel.value = tx.source;
+
+  document.getElementById('edit-date').value = tx.date;
+  document.getElementById('edit-income-amount').value = tx.type === 'income' ? tx.amount : '';
+  document.getElementById('edit-expense-amount').value = tx.type === 'expense' ? tx.amount : '';
+
+  setEditType(tx.type);
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function fillSelectWithVal(id, arr, val) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = '<option value="">選択してください</option>';
+  arr.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+  // If saved value not in list, add it temporarily
+  if (val && !arr.includes(val)) {
+    const o = document.createElement('option');
+    o.value = val; o.textContent = val + '（未登録）';
+    sel.appendChild(o);
+  }
+  sel.value = val || '';
+}
+
+function setEditType(type) {
+  editType = type;
+  document.getElementById('edit-income-section').style.display = type === 'income' ? '' : 'none';
+  document.getElementById('edit-expense-section').style.display = type === 'expense' ? '' : 'none';
+  document.getElementById('edit-toggle-income').classList.toggle('active', type === 'income');
+  document.getElementById('edit-toggle-expense').classList.toggle('active', type === 'expense');
+}
+
+function saveEdit() {
+  const tx = DB.transactions.find(t => t.id === editingId);
+  if (!tx) return;
+  const date = document.getElementById('edit-date').value;
+  if (!date) { alert('日付を入力してください'); return; }
+  let amount, payer, note;
+  if (editType === 'income') {
+    payer = document.getElementById('edit-payer').value;
+    amount = parseInt(document.getElementById('edit-income-amount').value) || 0;
+    note = document.getElementById('edit-income-note').value;
+  } else {
+    payer = document.getElementById('edit-payee').value;
+    amount = parseInt(document.getElementById('edit-expense-amount').value) || 0;
+    note = document.getElementById('edit-expense-note').value;
+  }
+  if (!amount) { alert('金額を入力してください'); return; }
+  tx.date = date;
+  tx.type = editType;
+  tx.payer = payer;
+  tx.amount = amount;
+  tx.note = note;
+  tx.source = document.getElementById('edit-source').value;
+  save();
+  closeEditModal();
+  renderLedger();
+  renderHome();
+}
+
+function deleteFromEdit() {
+  if (!confirm('この取引を削除しますか？')) return;
+  DB.transactions = DB.transactions.filter(t => t.id !== editingId);
+  save();
+  closeEditModal();
+  renderLedger();
+  renderHome();
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+  editingId = null;
+}
+
+// ===== CASH MODAL =====
+let cashType = 'income';
+
+function openCashModal() {
+  if (!currentPerson) { alert('管理対象を選択してください'); return; }
+
+  // 残高表示
+  const txs = DB.transactions.filter(t => t.personId === currentPerson && t.source === 'cash');
+  const bal = txs.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  document.getElementById('cash-modal-balance').textContent = fmt(bal);
+
+  // 日付
+  const d = document.getElementById('cash-date');
+  if (!d.value) d.value = new Date().toISOString().slice(0,10);
+
+  // セレクト
+  fillSelect('cash-payer', DB.payers);
+  fillSelect('cash-payee', DB.payees);
+  fillSelect('cash-income-note', DB.incomeNotes);
+  fillSelect('cash-expense-note', DB.expenseNotes);
+
+  // 履歴
+  renderCashHistory();
+
+  setCashType('income');
+  document.getElementById('cash-modal').classList.add('open');
+}
+
+function setCashType(type) {
+  cashType = type;
+  document.getElementById('cash-income-section').style.display = type === 'income' ? '' : 'none';
+  document.getElementById('cash-expense-section').style.display = type === 'expense' ? '' : 'none';
+  document.getElementById('cash-toggle-income').classList.toggle('active', type === 'income');
+  document.getElementById('cash-toggle-expense').classList.toggle('active', type === 'expense');
+}
+
+function renderCashHistory() {
+  const txs = DB.transactions
+    .filter(t => t.personId === currentPerson && t.source === 'cash')
+    .sort((a,b) => a.date > b.date ? -1 : 1)
+    .slice(0, 20);
+
+  const el = document.getElementById('cash-modal-history');
+  if (!txs.length) {
+    el.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:8px">取引なし</div>';
+    return;
+  }
+
+  el.innerHTML = txs.map(t => {
+    const isInc = t.type === 'income';
+    const [,mm,dd] = t.date.split('-');
+    return `<div class="cash-hist-row" onclick="closeCashAndEdit('${t.id}')">
+      <span class="cash-hist-date">${mm}/${dd}</span>
+      <span class="cash-hist-who">${t.payer||'—'}</span>
+      <span class="cash-hist-note">${t.note||'—'}</span>
+      <span class="cash-hist-amt ${isInc?'income':'expense'}">${isInc?'+':'-'}${t.amount.toLocaleString()}</span>
+    </div>`;
+  }).join('');
+}
+
+function closeCashAndEdit(id) {
+  closeCashModal();
+  setTimeout(() => openEditModal(id), 100);
+}
+
+function saveCashEntry() {
+  const date = document.getElementById('cash-date').value;
+  if (!date) { alert('日付を入力してください'); return; }
+  let amount, payer, note;
+  if (cashType === 'income') {
+    payer = document.getElementById('cash-payer').value;
+    amount = parseInt(document.getElementById('cash-income-amount').value) || 0;
+    note = document.getElementById('cash-income-note').value;
+  } else {
+    payer = document.getElementById('cash-payee').value;
+    amount = parseInt(document.getElementById('cash-expense-amount').value) || 0;
+    note = document.getElementById('cash-expense-note').value;
+  }
+  if (!amount) { alert('金額を入力してください'); return; }
+
+  DB.transactions.push({
+    id: genId(),
+    personId: currentPerson,
+    date, type: cashType,
+    payer, amount, note,
+    source: 'cash'
+  });
+  save();
+
+  // リセット
+  document.getElementById('cash-income-amount').value = '';
+  document.getElementById('cash-expense-amount').value = '';
+  document.getElementById('cash-payer').value = '';
+  document.getElementById('cash-payee').value = '';
+  document.getElementById('cash-income-note').value = '';
+  document.getElementById('cash-expense-note').value = '';
+
+  // 残高更新
+  const txs = DB.transactions.filter(t => t.personId === currentPerson && t.source === 'cash');
+  const bal = txs.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  document.getElementById('cash-modal-balance').textContent = fmt(bal);
+
+  renderCashHistory();
+  renderHome();
+}
+
+function closeCashModal() {
+  document.getElementById('cash-modal').classList.remove('open');
+}
+
+function printMonth() {
+  if (!currentPerson) { alert('管理対象を選択してください'); return; }
+  const y = currentMonth.getFullYear();
+  const m = currentMonth.getMonth();
+  const person = DB.persons.find(p => p.id === currentPerson);
+  const txs = DB.transactions.filter(t => {
+    const d = new Date(t.date);
+    return t.personId === currentPerson && d.getFullYear() === y && d.getMonth() === m;
+  }).sort((a, b) => a.date > b.date ? 1 : -1);
+
+  const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+
+  let rows = txs.map(t => {
+    const src = t.source === 'cash' ? '現金' : (DB.passbooks.find(pb => pb.id === t.source)?.name || t.source);
+    const [yy, mm, dd] = t.date.split('-');
+    if (t.type === 'income') {
+      return `<tr><td>${mm}/${dd}</td><td>${t.payer||''}</td><td style="color:#3a7d5a;text-align:right">${t.amount.toLocaleString()}</td><td></td><td>${t.note||''}</td><td>${src}</td></tr>`;
+    } else {
+      return `<tr><td>${mm}/${dd}</td><td>${t.payer||''}</td><td></td><td style="color:#c0392b;text-align:right">${t.amount.toLocaleString()}</td><td>${t.note||''}</td><td>${src}</td></tr>`;
+    }
+  }).join('');
+
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">
+  <title>${person.name} ${y}年${m+1}月 明細</title>
+  <style>
+    body{font-family:'Noto Sans JP',sans-serif;padding:20px;font-size:12px;color:#222;}
+    h2{font-size:18px;margin-bottom:4px;}
+    p{color:#666;margin-bottom:16px;}
+    table{width:100%;border-collapse:collapse;}
+    th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}
+    th{background:#f0ebe3;font-weight:700;}
+    .summary{margin-top:16px;background:#f5f0eb;padding:12px;border-radius:8px;}
+    .summary span{margin-right:24px;font-weight:700;}
+    @media print{button{display:none}}
+  </style>
+  </head><body>
+  <button onclick="window.print()" style="margin-bottom:12px;padding:8px 16px;background:#7a5c44;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px">🖨️ 印刷</button>
+  <h2>介護家計簿 明細書</h2>
+  <p>対象者：${person.name}　期間：${y}年${m+1}月</p>
+  <table>
+    <thead><tr><th>日付</th><th>入出金者</th><th>入金額</th><th>出金額</th><th>内訳</th><th>保管先</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" style="text-align:center">取引なし</td></tr>'}</tbody>
+  </table>
+  <div class="summary">
+    <span>▲ 入金合計：${income.toLocaleString()}円</span>
+    <span>▼ 出金合計：${expense.toLocaleString()}円</span>
+    <span>差引：${(income-expense).toLocaleString()}円</span>
+  </div>
+  </body></html>`);
+  win.document.close();
+}
+
+// ===== STATS =====
+function showStat(mode) {
+  currentStatMode = mode;
+  document.querySelectorAll('.stat-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['month','year','total'][i] === mode);
+  });
+  renderStats();
+}
+
+function renderStats() {
+  if (!currentPerson) {
+    document.getElementById('stats-content').innerHTML = '<div class="empty"><div class="empty-icon">👤</div>管理対象を選択してください</div>';
+    return;
+  }
+  const txs = DB.transactions.filter(t => t.personId === currentPerson);
+
+  if (currentStatMode === 'total') {
+    const inc = txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const exp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    document.getElementById('stats-content').innerHTML = `
+      <div class="card"><div class="card-header">📊 累計集計</div><div class="card-body">
+        <div class="stat-row"><span>▲ 入金累計</span><span class="stat-inc">${fmt(inc)}</span></div>
+        <div class="stat-row"><span>▼ 出金累計</span><span class="stat-exp">${fmt(exp)}</span></div>
+        <div class="stat-row"><span>差引累計</span><span class="stat-bal" style="color:${inc-exp>=0?'var(--income)':'var(--expense)'}">${fmt(inc-exp)}</span></div>
+        <div class="stat-row"><span>取引件数</span><span>${txs.length}件</span></div>
+      </div></div>`;
+    return;
+  }
+
+  // Group by year/month
+  const groups = {};
+  txs.forEach(t => {
+    const d = new Date(t.date);
+    const key = currentStatMode === 'year' ? `${d.getFullYear()}年` : `${d.getFullYear()}年${d.getMonth()+1}月`;
+    if (!groups[key]) groups[key] = { inc: 0, exp: 0 };
+    if (t.type === 'income') groups[key].inc += t.amount;
+    else groups[key].exp += t.amount;
+  });
+
+  const keys = Object.keys(groups).sort().reverse();
+  if (!keys.length) {
+    document.getElementById('stats-content').innerHTML = '<div class="empty"><div class="empty-icon">📊</div>データがありません</div>';
+    return;
+  }
+
+  let html = '<div class="card"><div class="card-header">📊 ' + (currentStatMode === 'year' ? '年別' : '月別') + '集計</div><div class="card-body">';
+  keys.forEach(k => {
+    const g = groups[k];
+    html += `<div style="margin-bottom:12px">
+      <div style="font-weight:700;font-size:13px;margin-bottom:4px">${k}</div>
+      <div class="stat-row"><span>▲ 入金</span><span class="stat-inc">${fmt(g.inc)}</span></div>
+      <div class="stat-row"><span>▼ 出金</span><span class="stat-exp">${fmt(g.exp)}</span></div>
+      <div class="stat-row" style="border-bottom:2px solid var(--border)"><span>差引</span><span class="stat-bal" style="color:${g.inc-g.exp>=0?'var(--income)':'var(--expense)'}">${fmt(g.inc-g.exp)}</span></div>
+    </div>`;
+  });
+  html += '</div></div>';
+  document.getElementById('stats-content').innerHTML = html;
+}
+
+// ===== SETTINGS =====
+function renderSettings() {
+  // Persons
+  const pl = document.getElementById('persons-list');
+  pl.innerHTML = '';
+  DB.persons.forEach(p => {
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.innerHTML = `👜 ${p.name}の金庫<button class="tag-del" onclick="removePerson('${p.id}')">×</button>`;
+    pl.appendChild(tag);
+  });
+
+  // Passbooks
+  const pbl = document.getElementById('passbook-list');
+  const myPbs = DB.passbooks.filter(pb => pb.personId === currentPerson);
+  pbl.innerHTML = myPbs.length ? myPbs.map(pb => `
+    <div class="pb-item">
+      <div>
+        <div class="pb-item-name">📒 ${pb.name}</div>
+        <div class="pb-item-bank">${pb.bank || ''} 初期残高：${fmt(pb.initBalance)}</div>
+      </div>
+      <div class="pb-actions">
+        <button class="btn-sm" style="background:var(--accent2);color:#fff" onclick="openPassbookEditModal('${pb.id}')">✏️ 編集</button>
+      </div>
+    </div>
+  `).join('') : '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">登録なし</div>';
+
+  renderTagList('payers', 'payers-list');
+  renderTagList('incomeNotes', 'income-notes-list');
+  renderTagList('payees', 'payees-list');
+  renderTagList('expenseNotes', 'expense-notes-list');
+}
+
+function renderTagList(key, elId) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  DB[key].forEach((v, i) => {
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.innerHTML = `${v}<button class="tag-del" onclick="removeTag('${key}',${i})">×</button>`;
+    el.appendChild(tag);
+  });
+}
+
+function addPerson() {
+  const inp = document.getElementById('new-person-input');
+  const name = inp.value.trim();
+  if (!name) return;
+  const id = genId();
+  DB.persons.push({ id, name });
+  if (!currentPerson) currentPerson = id;
+  inp.value = '';
+  save();
+  renderSettings();
+  renderPersonBar();
+}
+
+function removePerson(id) {
+  if (!confirm('この管理対象を削除しますか？（関連取引も削除されます）')) return;
+  DB.persons = DB.persons.filter(p => p.id !== id);
+  DB.transactions = DB.transactions.filter(t => t.personId !== id);
+  DB.passbooks = DB.passbooks.filter(pb => pb.personId !== id);
+  if (currentPerson === id) currentPerson = DB.persons[0]?.id || null;
+  save();
+  renderSettings();
+  renderPersonBar();
+}
+
+function addTag(key, inputId, listId) {
+  const inp = document.getElementById(inputId);
+  const v = inp.value.trim();
+  if (!v || DB[key].includes(v)) return;
+  DB[key].push(v);
+  inp.value = '';
+  save();
+  renderTagList(key, listId);
+}
+
+function removeTag(key, idx) {
+  DB[key].splice(idx, 1);
+  save();
+  renderSettings();
+}
+
+let editingPassbookId = null;
+let pbNewType = 'income';
+
+function openPassbookModal() {
+  if (!currentPerson) { alert('先に管理対象を選択してください'); return; }
+  editingPassbookId = null;
+  document.getElementById('pb-modal-title').textContent = '📒 通帳を追加';
+  document.getElementById('pb-name').value = '';
+  document.getElementById('pb-bank').value = '';
+  document.getElementById('pb-balance').value = '';
+  document.getElementById('pb-save-btn').textContent = '追加する';
+  document.getElementById('pb-balance-disp').style.display = 'none';
+  document.getElementById('pb-history-section').style.display = 'none';
+  document.getElementById('pb-delete-btn-area').style.display = 'none';
+  document.getElementById('pb-new-tx-form').style.display = 'none';
+  document.getElementById('passbook-modal').classList.add('open');
+}
+
+function openPassbookEditModal(id) {
+  const pb = DB.passbooks.find(p => p.id === id);
+  if (!pb) return;
+  editingPassbookId = id;
+
+  document.getElementById('pb-modal-title').textContent = '📒 ' + pb.name;
+  document.getElementById('pb-name').value = pb.name;
+  document.getElementById('pb-bank').value = pb.bank || '';
+  document.getElementById('pb-save-btn').textContent = '通帳情報を保存';
+  document.getElementById('pb-delete-btn-area').style.display = '';
+  document.getElementById('pb-balance-disp').style.display = '';
+  document.getElementById('pb-history-section').style.display = '';
+  document.getElementById('pb-new-tx-form').style.display = 'none';
+
+  refreshPbModal();
+  document.getElementById('passbook-modal').classList.add('open');
+}
+
+// 通帳モーダルの残高・取引リストを再描画
+function refreshPbModal() {
+  if (!editingPassbookId) return;
+  const pb = DB.passbooks.find(p => p.id === editingPassbookId);
+  if (!pb) return;
+
+  const txs = DB.transactions
+    .filter(t => t.personId === currentPerson && t.source === editingPassbookId)
+    .sort((a,b) => a.date > b.date ? -1 : 1);
+
+  const txBal = txs.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+  document.getElementById('pb-current-balance').textContent = fmt(txBal);
+
+  const listEl = document.getElementById('pb-tx-list');
+  if (!txs.length) {
+    listEl.innerHTML = '<div style="font-size:12px;color:var(--text2);text-align:center;padding:12px">取引なし</div>';
+    return;
+  }
+
+  listEl.innerHTML = txs.map(t => {
+    const isInc = t.type === 'income';
+    const [,mm,dd] = t.date.split('-');
+    return `
+      <div id="pb-tx-row-${t.id}" style="border-bottom:1px solid var(--border)">
+        <!-- 通常表示行 -->
+        <div class="cash-hist-row" id="pb-tx-view-${t.id}" onclick="expandPbTx('${t.id}')">
+          <span class="cash-hist-date">${mm}/${dd}</span>
+          <span class="cash-hist-who">${t.payer||'—'}</span>
+          <span class="cash-hist-note">${t.note||'—'}</span>
+          <span class="cash-hist-amt ${isInc?'income':'expense'}">${isInc?'+':'-'}${t.amount.toLocaleString()}</span>
+        </div>
+        <!-- インライン編集フォーム（初期非表示） -->
+        <div id="pb-tx-edit-${t.id}" style="display:none;background:var(--surface2);border-radius:8px;padding:10px;margin:4px 0 8px">
+          <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px">取引を編集</div>
+          <div class="toggle-type" style="margin-bottom:8px">
+            <button class="toggle-btn income ${isInc?'active':''}" id="pb-edit-tog-inc-${t.id}" onclick="setPbEditType('${t.id}','income')">▲ 入金</button>
+            <button class="toggle-btn expense ${!isInc?'active':''}" id="pb-edit-tog-exp-${t.id}" onclick="setPbEditType('${t.id}','expense')">▼ 出金</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+            <div>
+              <div class="form-label">日付</div>
+              <input type="date" class="form-control" id="pb-edit-date-${t.id}" value="${t.date}" style="font-size:12px;padding:7px">
+            </div>
+            <div>
+              <div class="form-label">金額（円）</div>
+              <input type="number" class="form-control" id="pb-edit-amount-${t.id}" value="${t.amount}" inputmode="numeric" style="font-size:12px;padding:7px">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+            <div>
+              <div class="form-label" id="pb-edit-plabel-${t.id}">${isInc?'入金者':'出金者'}</div>
+              <div style="display:flex;gap:4px">
+                <select class="form-control" id="pb-edit-person-${t.id}" style="font-size:12px;padding:7px;flex:1">
+                  ${buildOptions(isInc ? DB.payers : DB.payees, t.payer)}
+                </select>
+                <button data-add-for="pb-edit-person-${t.id}" data-dbkey="${isInc?'payers':'payees'}" onclick="inlineAddTagForBtn(this)" style="padding:0 8px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+              </div>
+            </div>
+            <div>
+              <div class="form-label" id="pb-edit-nlabel-${t.id}">${isInc?'入金内訳':'出金内訳'}</div>
+              <div style="display:flex;gap:4px">
+                <select class="form-control" id="pb-edit-note-${t.id}" style="font-size:12px;padding:7px;flex:1">
+                  ${buildOptions(isInc ? DB.incomeNotes : DB.expenseNotes, t.note)}
+                </select>
+                <button data-add-for="pb-edit-note-${t.id}" data-dbkey="${isInc?'incomeNotes':'expenseNotes'}" onclick="inlineAddTagForBtn(this)" style="padding:0 8px;background:var(--accent2);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:18px;flex-shrink:0;line-height:1">＋</button>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+            <button class="btn" style="background:var(--expense);color:#fff;font-size:12px;padding:8px" onclick="deletePbTx('${t.id}')">🗑 削除</button>
+            <button class="btn" style="background:var(--border);color:var(--text);font-size:12px;padding:8px" onclick="collapsePbTx('${t.id}')">戻る</button>
+            <button class="btn btn-primary" style="font-size:12px;padding:8px" onclick="savePbTx('${t.id}')">保存</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// 取引行を編集モードに展開
+function expandPbTx(id) {
+  document.getElementById('pb-tx-view-' + id).style.display = 'none';
+  document.getElementById('pb-tx-edit-' + id).style.display = '';
+}
+function collapsePbTx(id) {
+  document.getElementById('pb-tx-view-' + id).style.display = '';
+  document.getElementById('pb-tx-edit-' + id).style.display = 'none';
+}
+
+// 編集フォームの入金/出金切り替え
+function setPbEditType(id, type) {
+  const isInc = type === 'income';
+  document.getElementById('pb-edit-tog-inc-' + id).classList.toggle('active', isInc);
+  document.getElementById('pb-edit-tog-exp-' + id).classList.toggle('active', !isInc);
+  document.getElementById('pb-edit-plabel-' + id).textContent = isInc ? '入金者' : '出金者';
+  document.getElementById('pb-edit-nlabel-' + id).textContent = isInc ? '入金内訳' : '出金内訳';
+  const personSel = document.getElementById('pb-edit-person-' + id);
+  const noteSel = document.getElementById('pb-edit-note-' + id);
+  personSel.innerHTML = buildOptions(isInc ? DB.payers : DB.payees, '');
+  noteSel.innerHTML = buildOptions(isInc ? DB.incomeNotes : DB.expenseNotes, '');
+  // ＋ボタンのdata-dbkeyを切り替え
+  const personBtn = document.querySelector('[data-add-for="pb-edit-person-' + id + '"]');
+  const noteBtn   = document.querySelector('[data-add-for="pb-edit-note-' + id + '"]');
+  if (personBtn) personBtn.dataset.dbkey = isInc ? 'payers' : 'payees';
+  if (noteBtn)   noteBtn.dataset.dbkey   = isInc ? 'incomeNotes' : 'expenseNotes';
+}
+
+// 取引を保存
+function savePbTx(id) {
+  const tx = DB.transactions.find(t => t.id === id);
+  if (!tx) return;
+  const incBtn = document.getElementById('pb-edit-tog-inc-' + id);
+  const type = incBtn.classList.contains('active') ? 'income' : 'expense';
+  const date = document.getElementById('pb-edit-date-' + id).value;
+  const amount = parseInt(document.getElementById('pb-edit-amount-' + id).value) || 0;
+  const payer = document.getElementById('pb-edit-person-' + id).value;
+  const note = document.getElementById('pb-edit-note-' + id).value;
+  if (!date || !amount) { alert('日付と金額を入力してください'); return; }
+  tx.type = type; tx.date = date; tx.amount = amount; tx.payer = payer; tx.note = note;
+  save();
+  refreshPbModal();
+  renderHome();
+  renderLedger();
+}
+
+// 取引を削除
+function deletePbTx(id) {
+  if (!confirm('この取引を削除しますか？')) return;
+  DB.transactions = DB.transactions.filter(t => t.id !== id);
+  save();
+  refreshPbModal();
+  renderHome();
+  renderLedger();
+}
+
+// 新規取引フォームを開く
+function openPbNewTx() {
+  document.getElementById('pb-new-tx-form').style.display = '';
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('pb-new-date').value = today;
+  document.getElementById('pb-new-amount').value = '';
+  setPbNewType('income');
+}
+function closePbNewTx() {
+  document.getElementById('pb-new-tx-form').style.display = 'none';
+}
+
+function setPbNewType(type) {
+  pbNewType = type;
+  const isInc = type === 'income';
+  document.getElementById('pb-new-toggle-inc').classList.toggle('active', isInc);
+  document.getElementById('pb-new-toggle-exp').classList.toggle('active', !isInc);
+  document.getElementById('pb-new-person-label').textContent = isInc ? '入金者' : '出金者';
+  document.getElementById('pb-new-note-label').textContent = isInc ? '入金内訳' : '出金内訳';
+  document.getElementById('pb-new-person').innerHTML = buildOptions(isInc ? DB.payers : DB.payees, '');
+  document.getElementById('pb-new-note').innerHTML = buildOptions(isInc ? DB.incomeNotes : DB.expenseNotes, '');
+  // ＋ボタンのdata属性を切り替え
+  document.querySelector('[data-add-for="pb-new-person"]').dataset.dbkey = isInc ? 'payers' : 'payees';
+  document.querySelector('[data-add-for="pb-new-note"]').dataset.dbkey = isInc ? 'incomeNotes' : 'expenseNotes';
+}
+
+function savePbNewTx() {
+  const date = document.getElementById('pb-new-date').value;
+  const amount = parseInt(document.getElementById('pb-new-amount').value) || 0;
+  const payer = document.getElementById('pb-new-person').value;
+  const note = document.getElementById('pb-new-note').value;
+  if (!date || !amount) { alert('日付と金額を入力してください'); return; }
+  DB.transactions.push({
+    id: genId(), personId: currentPerson,
+    date, type: pbNewType, payer, amount, note,
+    source: editingPassbookId
+  });
+  save();
+  closePbNewTx();
+  refreshPbModal();
+  renderHome();
+  renderLedger();
+}
+
+// オプション文字列を生成するヘルパー
+function buildOptions(arr, selected) {
+  let html = '<option value="">選択してください</option>';
+  arr.forEach(v => {
+    html += `<option value="${v}"${v === selected ? ' selected' : ''}>${v}</option>`;
+  });
+  if (selected && !arr.includes(selected)) {
+    html += `<option value="${selected}" selected>${selected}（未登録）</option>`;
+  }
+  return html;
+}
+
+// ＋ボタン：promptの代わりにインライン入力フィールドを表示
+function inlineAddTagForBtn(btn) {
+  const selectId  = btn.dataset.addFor;
+  const dbKey     = btn.dataset.dbkey;
+  const labelMap  = { payers:'入金者', payees:'出金者', incomeNotes:'入金内訳', expenseNotes:'出金内訳' };
+  const label     = labelMap[dbKey] || '項目';
+
+  // すでに入力エリアが出ていたら閉じるだけ
+  const existingBox = document.getElementById('inline-add-box-' + selectId);
+  if (existingBox) { existingBox.remove(); return; }
+
+  // 入力エリアを動的生成してボタンの親の下に挿入
+  const box = document.createElement('div');
+  box.id = 'inline-add-box-' + selectId;
+  box.style.cssText = 'display:flex;gap:4px;margin-top:4px';
+  box.innerHTML = `
+    <input id="inline-add-input-${selectId}" type="text" placeholder="${label}名を入力"
+      style="flex:1;padding:6px 8px;border:1.5px solid var(--accent2);border-radius:8px;font-size:13px;font-family:inherit;outline:none">
+    <button onclick="confirmInlineAdd('${selectId}','${dbKey}')"
+      style="padding:0 10px;background:var(--income);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-family:inherit;white-space:nowrap">追加</button>
+    <button onclick="document.getElementById('inline-add-box-${selectId}').remove()"
+      style="padding:0 8px;background:var(--border);color:var(--text);border:none;border-radius:8px;cursor:pointer;font-size:13px">✕</button>
+  `;
+  btn.closest('div').parentNode.appendChild(box);
+  document.getElementById('inline-add-input-' + selectId).focus();
+}
+
+function confirmInlineAdd(selectId, dbKey) {
+  const input = document.getElementById('inline-add-input-' + selectId);
+  if (!input) return;
+  const v = input.value.trim();
+  if (!v) { input.focus(); return; }
+
+  const sel = document.getElementById(selectId);
+  if (!DB[dbKey].includes(v)) {
+    DB[dbKey].push(v);
+    save();
+    if (sel) {
+      const opt = document.createElement('option');
+      opt.value = v; opt.textContent = v;
+      sel.appendChild(opt);
+    }
+  }
+  if (sel) sel.value = v;
+
+  const box = document.getElementById('inline-add-box-' + selectId);
+  if (box) box.remove();
+}
+
+function closePassbookAndEdit(id) {
+  closePassbookModal();
+  setTimeout(() => openEditModal(id), 100);
+}
+
+function closePassbookModal() {
+  document.getElementById('passbook-modal').classList.remove('open');
+  editingPassbookId = null;
+}
+
+function savePassbook() {
+  const name = document.getElementById('pb-name').value.trim();
+  if (!name) { alert('通帳名を入力してください'); return; }
+  const bank = document.getElementById('pb-bank').value.trim();
+
+  if (editingPassbookId) {
+    const pb = DB.passbooks.find(p => p.id === editingPassbookId);
+    if (pb) { pb.name = name; pb.bank = bank; }
+    document.getElementById('pb-modal-title').textContent = '📒 ' + name;
+    refreshPbModal();
+  } else {
+    DB.passbooks.push({ id: genId(), personId: currentPerson, name, bank });
+    closePassbookModal();
+  }
+  save();
+  renderSettings();
+  renderHome();
+}
+
+function deletePassbookFromModal() {
+  if (!editingPassbookId) return;
+  if (!confirm('この通帳を削除しますか？\n（この通帳に紐づく取引もすべて削除されます）')) return;
+  DB.passbooks = DB.passbooks.filter(pb => pb.id !== editingPassbookId);
+  DB.transactions = DB.transactions.filter(t => t.source !== editingPassbookId);
+  save();
+  closePassbookModal();
+  renderSettings();
+  renderHome();
+}
+
+// ===== DATA EXPORT/IMPORT =====
+function exportData() {
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kaigo-kaikei-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!confirm('現在のデータを上書きしますか？')) return;
+      DB = data;
+      currentPerson = DB.persons[0]?.id || null;
+      save();
+      renderPersonBar();
+      showPage('home');
+      alert('インポート完了しました');
+    } catch(err) {
+      alert('ファイルの読み込みに失敗しました');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ===== INIT =====
+load();
+currentPerson = DB.persons[0]?.id || null;
+currentMonth = new Date();
+renderPersonBar();
+renderHome();
+renderEntry();
+
+// ===== SERVICE WORKER 登録 =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js')
+      .then(() => console.log('ServiceWorker登録完了'))
+      .catch(err => console.log('ServiceWorker登録失敗:', err));
+  });
+}
+</script>
+</body>
+</html>
